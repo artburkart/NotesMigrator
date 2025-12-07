@@ -7,7 +7,7 @@ class NotesMigratorUI {
         displayName: 'Google Keep',
         direction: 'both',
         disabledTo: true,
-        fileTypes: '.zip,.html',
+        fileTypes: '.zip,.json',
         module: new KeepConverter(),
         exportInstructions: `In <a href="https://takeout.google.com/" target="_blank" rel="noopener noreferrer">Google Takeout</a>, click "Deselect all," then select only <strong>Keep</strong>. Export as a .zip file.`,
         importInstructions: `Google Keep does not support importing notes. This option is for creating a backup in Keep's native format.`,
@@ -44,7 +44,7 @@ class NotesMigratorUI {
 
     // --- DOM Element Caching ---
     this.cacheDOMElements();
-    
+
     // --- State Management ---
     this.allFiles = [];
     this.selectedFiles = new Set();
@@ -56,7 +56,7 @@ class NotesMigratorUI {
     this.loadThemePreference();
     this.updateUIForSelection();
   }
-  
+
   // Centralized DOM element caching to prevent "null is not an object" errors on startup.
   cacheDOMElements() {
     this.fromSelect = document.getElementById('convertFrom');
@@ -75,7 +75,7 @@ class NotesMigratorUI {
     this.logsContainer = document.getElementById('logsContainer');
     this.logs = document.getElementById('logs');
   }
-  
+
   initCustomSelects() {
     this.fromSelect.dataset.value = 'keep';
     this.toSelect.dataset.value = 'apple';
@@ -87,7 +87,7 @@ class NotesMigratorUI {
   populateSelect(selectElement, direction) {
     const dropdown = selectElement.querySelector('.select-dropdown');
     dropdown.innerHTML = '';
-    
+
     for (const [key, format] of Object.entries(this.formats)) {
       if (format.direction === direction || format.direction === 'both') {
         const option = document.createElement('div');
@@ -105,14 +105,14 @@ class NotesMigratorUI {
 
   setupEventListeners() {
     // Custom select dropdown logic
-    document.querySelectorAll('.custom-select').forEach(select => {
+    document.querySelectorAll('.custom-select').forEach((select) => {
       const button = select.querySelector('.select-button');
       const dropdown = select.querySelector('.select-dropdown');
-      
+
       button.addEventListener('click', (e) => {
         e.stopPropagation();
-        document.querySelectorAll('.custom-select').forEach(other => {
-            if (other !== select) other.classList.remove('open');
+        document.querySelectorAll('.custom-select').forEach((other) => {
+          if (other !== select) other.classList.remove('open');
         });
         select.classList.toggle('open');
       });
@@ -136,9 +136,9 @@ class NotesMigratorUI {
       });
     });
     document.addEventListener('click', () => {
-      document.querySelectorAll('.custom-select').forEach(s => s.classList.remove('open'));
+      document.querySelectorAll('.custom-select').forEach((s) => s.classList.remove('open'));
     });
-    
+
     // Theme toggle
     this.darkModeToggle.addEventListener('click', () => {
       const isDarkMode = document.body.classList.toggle('dark-mode');
@@ -146,16 +146,25 @@ class NotesMigratorUI {
     });
 
     // File input and drag & drop
-    this.dropZone.addEventListener('dragover', (e) => { e.preventDefault(); this.dropZone.classList.add('active'); });
-    this.dropZone.addEventListener('dragleave', () => { this.dropZone.classList.remove('active'); });
-    this.dropZone.addEventListener('drop', (e) => { e.preventDefault(); this.dropZone.classList.remove('active'); this.handleFileDrop(e.dataTransfer.files); });
+    this.dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      this.dropZone.classList.add('active');
+    });
+    this.dropZone.addEventListener('dragleave', () => {
+      this.dropZone.classList.remove('active');
+    });
+    this.dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      this.dropZone.classList.remove('active');
+      this.handleFileDrop(e.dataTransfer.files);
+    });
     this.dropZone.addEventListener('click', () => this.fileInput.click());
     this.fileInput.addEventListener('change', (e) => this.handleFileDrop(e.target.files));
-    
+
     // Main action buttons
     this.convertButton.addEventListener('click', () => this.runConversion());
     this.clearButton.addEventListener('click', () => this.resetState(true));
-    
+
     // File selection and logs
     this.selectAllButton.addEventListener('click', () => this.toggleAllSelection(true));
     this.deselectAllButton.addEventListener('click', () => this.toggleAllSelection(false));
@@ -163,18 +172,18 @@ class NotesMigratorUI {
   }
 
   // --- UI and State Management ---
-  
+
   // FIX: Added `isFromChange` parameter to control reset behavior.
   updateUIForSelection(isFromChange = true) {
     if (isFromChange) {
       this.resetState(true);
     }
-    
+
     this.instructions.classList.remove('error');
-    
+
     const fromKey = this.fromSelect.dataset.value;
     const toKey = this.toSelect.dataset.value;
-    
+
     // If the "To" selector was just changed to match "From", show error.
     if (fromKey === toKey) {
       this.showError("Cannot convert a format to itself. Please select a different 'To' format.");
@@ -189,7 +198,7 @@ class NotesMigratorUI {
 
     const fromFormat = this.formats[fromKey];
     const toFormat = this.formats[toKey];
-    
+
     this.fileInput.accept = fromFormat.fileTypes || '';
     this.instructions.innerHTML = `<p><strong>Export from ${fromFormat.displayName}:</strong> ${fromFormat.exportInstructions}</p>
                                    <p><strong>Import to ${toFormat.displayName}:</strong> ${toFormat.importInstructions}</p>`;
@@ -200,23 +209,25 @@ class NotesMigratorUI {
     let filesToDisplay = Array.from(droppedFiles);
     this.zip = null;
 
-    const zipFile = filesToDisplay.find(f => f.name.endsWith('.zip'));
+    const zipFile = filesToDisplay.find((f) => f.name.endsWith('.zip'));
     if (zipFile) {
-        try {
-            this.zip = await JSZip.loadAsync(zipFile);
-            const filePattern = fromFormat.fileTypes.split(',').find(ext => !ext.includes('zip'));
-            filesToDisplay = [];
-            this.zip.forEach((relativePath, zipEntry) => {
-                if (!zipEntry.dir && relativePath.toLowerCase().endsWith(filePattern)) {
-                    filesToDisplay.push({ name: zipEntry.name });
-                }
-            });
-        } catch(e) { 
-            this.showError(`Could not read the ZIP file. It may be corrupt or in an unexpected format. Error: ${e.message}`);
-            return;
-        }
+      try {
+        this.zip = await JSZip.loadAsync(zipFile);
+        const filePattern = fromFormat.fileTypes.split(',').find((ext) => !ext.includes('zip'));
+        filesToDisplay = [];
+        this.zip.forEach((relativePath, zipEntry) => {
+          if (!zipEntry.dir && relativePath.toLowerCase().endsWith(filePattern)) {
+            filesToDisplay.push({ name: zipEntry.name });
+          }
+        });
+      } catch (e) {
+        this.showError(
+          `Could not read the ZIP file. It may be corrupt or in an unexpected format. Error: ${e.message}`,
+        );
+        return;
+      }
     }
-    
+
     this.allFiles = filesToDisplay;
     this.displayFileList();
   }
@@ -226,7 +237,7 @@ class NotesMigratorUI {
     this.selectedFiles.clear();
 
     if (this.allFiles.length === 0) {
-      this.showError("No compatible files were found in your selection. Please check the file format and try again.");
+      this.showError('No compatible files were found in your selection. Please check the file format and try again.');
       return;
     }
 
@@ -235,21 +246,21 @@ class NotesMigratorUI {
     this.clearButton.classList.remove('hidden');
     this.logsButton.classList.remove('hidden');
 
-    this.allFiles.forEach(file => {
-        const listItem = document.createElement('li');
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.id = `file-${file.name}`;
-        checkbox.name = file.name;
-        checkbox.checked = true;
-        checkbox.addEventListener('change', () => this.updateSelectionState());
-        const label = document.createElement('label');
-        label.htmlFor = `file-${file.name}`;
-        label.textContent = file.name.split('/').pop();
-        listItem.appendChild(checkbox);
-        listItem.appendChild(label);
-        this.fileList.appendChild(listItem);
-        this.selectedFiles.add(file.name);
+    this.allFiles.forEach((file) => {
+      const listItem = document.createElement('li');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.id = `file-${file.name}`;
+      checkbox.name = file.name;
+      checkbox.checked = true;
+      checkbox.addEventListener('change', () => this.updateSelectionState());
+      const label = document.createElement('label');
+      label.htmlFor = `file-${file.name}`;
+      label.textContent = file.name.split('/').pop();
+      listItem.appendChild(checkbox);
+      listItem.appendChild(label);
+      this.fileList.appendChild(listItem);
+      this.selectedFiles.add(file.name);
     });
 
     this.updateSelectionState();
@@ -258,17 +269,17 @@ class NotesMigratorUI {
   updateSelectionState() {
     this.selectedFiles.clear();
     const checkboxes = this.fileList.querySelectorAll('input[type="checkbox"]');
-    checkboxes.forEach(cb => {
-        if (cb.checked) {
-            this.selectedFiles.add(cb.name);
-        }
+    checkboxes.forEach((cb) => {
+      if (cb.checked) {
+        this.selectedFiles.add(cb.name);
+      }
     });
     this.convertButton.disabled = this.selectedFiles.size === 0;
   }
-  
+
   toggleAllSelection(select) {
     const checkboxes = this.fileList.querySelectorAll('input[type="checkbox"]');
-    checkboxes.forEach(cb => cb.checked = select);
+    checkboxes.forEach((cb) => (cb.checked = select));
     this.updateSelectionState();
   }
 
@@ -276,59 +287,63 @@ class NotesMigratorUI {
   async runConversion() {
     this.convertButton.disabled = true;
     this.clearButton.disabled = true;
-    this.log("Starting conversion...", "info");
-    
+    this.log('Starting conversion...', 'info');
+
     const fromKey = this.fromSelect.dataset.value;
     const toKey = this.toSelect.dataset.value;
     const fromFormat = this.formats[fromKey];
     const toModule = this.formats[toKey].module;
 
     try {
-        let filesToParse = [];
-        if (this.zip) {
-            const filePromises = [];
-            this.selectedFiles.forEach(fileName => {
-                const zipEntry = this.zip.file(fileName);
-                if (zipEntry) {
-                    this.log(`Preparing: ${fileName.split('/').pop()}`);
-                    const promise = zipEntry.async('blob').then(blob => new File([blob], zipEntry.name));
-                    filePromises.push(promise);
-                }
+      let filesToParse = [];
+      if (this.zip) {
+        const filePromises = [];
+        this.selectedFiles.forEach((fileName) => {
+          const zipEntry = this.zip.file(fileName);
+          if (zipEntry) {
+            this.log(`Preparing: ${fileName.split('/').pop()}`);
+            const promise = zipEntry.async('blob').then((blob) => {
+              const f = new File([blob], zipEntry.name);
+              // Preserve original path for downstream attachment resolution
+              f.relativePath = zipEntry.name;
+              return f;
             });
-            filesToParse = await Promise.all(filePromises);
-        } else {
-            filesToParse = this.allFiles.filter(f => this.selectedFiles.has(f.name));
-        }
+            filePromises.push(promise);
+          }
+        });
+        filesToParse = await Promise.all(filePromises);
+      } else {
+        filesToParse = this.allFiles.filter((f) => this.selectedFiles.has(f.name));
+      }
 
-        if (filesToParse.length === 0) {
-          this.showError("No files were selected for conversion.");
-          return;
-        }
+      if (filesToParse.length === 0) {
+        this.showError('No files were selected for conversion.');
+        return;
+      }
 
-        this.log(`Parsing ${filesToParse.length} files...`, "info");
-        const notes = await fromFormat.module.parse(filesToParse, this.zip);
-        
-        if (!notes || notes.length === 0) {
-          this.showError("Could not extract any valid notes from the selected files.");
-          return;
-        }
+      this.log(`Parsing ${filesToParse.length} files...`, 'info');
+      const notes = await fromFormat.module.parse(filesToParse, this.zip, this.allFiles);
 
-        this.log(`Generating output for ${notes.length} notes...`, "info");
-        const output = await toModule.generate(notes);
-        this.downloadOutput(output, toKey);
-        this.log(`Success! Your file has been downloaded.`, "success");
+      if (!notes || notes.length === 0) {
+        this.showError('Could not extract any valid notes from the selected files.');
+        return;
+      }
 
+      this.log(`Generating output for ${notes.length} notes...`, 'info');
+      const output = await toModule.generate(notes);
+      this.downloadOutput(output, toKey);
+      this.log(`Success! Your file has been downloaded.`, 'success');
     } catch (error) {
-        this.showError(`A critical error occurred: ${error.message}`);
-        this.log(`Error: ${error.message}`, "error");
+      this.showError(`A critical error occurred: ${error.message}`);
+      this.log(`Error: ${error.stack || error.message}`, 'error');
     } finally {
-        this.convertButton.disabled = false;
-        this.clearButton.disabled = false;
+      this.convertButton.disabled = false;
+      this.clearButton.disabled = false;
     }
   }
 
   // --- Helper Functions ---
-  
+
   resetState(fullReset = false) {
     if (fullReset) {
       this.allFiles = [];
@@ -342,10 +357,10 @@ class NotesMigratorUI {
       this.logsContainer.classList.add('hidden');
       this.logs.innerHTML = '';
     }
-    
+
     this.selectedFiles.clear();
     this.convertButton.disabled = true;
-    
+
     if (fullReset) {
       this.instructions.classList.remove('error');
       const fromKey = this.fromSelect.dataset.value;
@@ -355,29 +370,29 @@ class NotesMigratorUI {
   }
 
   showError(message) {
-      this.instructions.innerHTML = `<p>${message}</p>`;
-      this.instructions.classList.add('error');
-      this.log(message, "error");
+    this.instructions.innerHTML = `<p>${message}</p>`;
+    this.instructions.classList.add('error');
+    this.log(message, 'error');
   }
 
-  log(message, type = "info") {
-      const logEntry = document.createElement('div');
-      logEntry.className = `log-entry ${type}`;
-      logEntry.textContent = `[${type.toUpperCase()}] ${message}`;
-      this.logs.appendChild(logEntry);
-      this.logs.scrollTop = this.logs.scrollHeight;
+  log(message, type = 'info') {
+    const logEntry = document.createElement('div');
+    logEntry.className = `log-entry ${type}`;
+    logEntry.textContent = `[${type.toUpperCase()}] ${message}`;
+    this.logs.appendChild(logEntry);
+    this.logs.scrollTop = this.logs.scrollHeight;
   }
 
   downloadOutput(output, formatKey) {
     if (!output) {
-        this.showError("The converter did not produce a file to download.");
-        return;
+      this.showError('The converter did not produce a file to download.');
+      return;
     }
     const downloadDetails = {
-        apple: { filename: 'notes-for-apple.enex', type: 'application/xml' },
-        enex: { filename: 'notes.enex', type: 'application/xml' },
-        markdown: { filename: 'notes_markdown.zip', type: 'application/zip' },
-        keep: { filename: 'notes_keep.zip', type: 'application/zip' },
+      apple: { filename: 'notes-for-apple.enex', type: 'application/xml' },
+      enex: { filename: 'notes.enex', type: 'application/xml' },
+      markdown: { filename: 'notes_markdown.zip', type: 'application/zip' },
+      keep: { filename: 'notes_keep.zip', type: 'application/zip' },
     };
     const details = downloadDetails[formatKey];
     const blob = output instanceof Blob ? output : new Blob([output], { type: details.type });
