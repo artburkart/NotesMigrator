@@ -1,0 +1,13 @@
+{
+  "name": "notesmigrator",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test": "jest"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "dayjs": "^1.11.10",
+    "spark-md5": "^3.0.2"
+  }
+}

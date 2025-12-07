@@ -241,3 +241,8 @@ class EnexConverter {
     });
   }
 }
+
+// Export for Node-based testing
+if (typeof module !== 'undefined') {
+  module.exports = EnexConverter;
+}
